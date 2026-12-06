@@ -1,0 +1,26 @@
+<!--
+Plantilla de inicio de sesión. Esta plantilla se utiliza para mostrar el formulario de inicio de sesión
+ y permitir que los usuarios accedan a su cuenta en la aplicación.
+-->
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Iniciar sesión</title>
+</head>
+<body>
+  <h1>Iniciar sesión</h1>
+  <form method="post">
+    <!-- Agregamos el token CSRF para proteger contra ataques CSRF (proteccion integrada
+     de Django) -->
+    {% csrf_token %}
+    <!-- Formulario de inicio de sesión -->
+    {{ form.as_p }}
+    <button type="submit">Entrar</button>
+  </form>
+
+  <!-- Enlace para registrar nuevos usuarios -->
+  <p>¿No tienes cuenta? <a href="{% url 'registro' %}">Regístrate aquí</a></p>
+</body>
+</html>

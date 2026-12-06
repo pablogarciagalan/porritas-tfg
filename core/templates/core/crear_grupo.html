@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Crear grupo - Porritas</title>
+</head>
+<body>
+  <h1>Crear nuevo grupo de porra</h1>
+
+<!-- Formulario para crear un nuevo grupo con csrf_token-->
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Guardar grupo</button>
+  </form>
+
+  <p><a href="{% url 'inicio' %}">Volver al inicio</a></p>
+</body>
+</html>

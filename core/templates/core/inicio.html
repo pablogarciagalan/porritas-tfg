@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Inicio - Porritas</title>
+</head>
+<body>
+  <h1>Hola, {{ request.user.username }}</h1>
+
+  <!-- Formulario para cerrar sesión con csrf_token,
+   que genera un token de seguridad para evitar ataques CSRF -->
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit">Cerrar sesión</button>
+  </form>
+
+  <h2>Tus grupos de porra</h2>
+  <!-- ENlace dinámico para crear un nuevo grupo -->
+  <p><a href="{% url 'crear_grupo' %}">+ Crear nuevo grupo</a></p>
+
+  <!-- Lista de grupos -->
+  {% if grupos %}
+    <ul>
+      {% for grupo in grupos %}
+        <li>
+          <strong>{{ grupo.nombre }}</strong>
+          {% if grupo.descripcion %} — {{ grupo.descripcion }}{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Todavía no estás en ningún grupo. ¡Crea el primero!</p>
+  {% endif %}
+</body>
+</html>

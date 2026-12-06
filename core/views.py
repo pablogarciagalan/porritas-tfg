@@ -1,0 +1,59 @@
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
+from django.shortcuts import redirect, render
+
+from .forms import GrupoPorraForm
+from .models import GrupoPorra
+
+
+
+"""
+UserCreationForm es un formulario incorporado de Django que proporciona una forma de crear nuevos usuarios.
+La función registro maneja la lógica para registrar un nuevo usuario. Si la solicitud es un POST
+, se crea un formulario con los datos enviados. Si el formulario es válido, se guarda el nuevo usuario y se inicia sesión automáticamente.
+Luego, se redirige al usuario a la página de inicio. Si la solicitud no es
+ un POST, se crea un formulario vacío y se renderiza la plantilla de registro.
+"""
+
+# Create your views here.
+
+def registro(request):
+    if request.method == "POST":
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            usuario = form.save()
+            login(request, usuario)
+            return redirect("/")
+    else:
+        form = UserCreationForm()
+    return render(request, "registration/registro.html", {"form": form})
+
+"""
+Incorporamos restricciones con @login_required para que 
+solo los usuarios autenticados puedan acceder a ciertas vistas.
+"""
+
+#Grupos en los que participa el usuario ordenados por fecha de creación.
+@login_required
+def inicio(request):
+    grupos = GrupoPorra.objects.filter(miembros=request.user).order_by("fecha_creacion")
+    return render(request, "core/inicio.html", {"grupos": grupos})
+
+#Vista para crear un nuevo grupo de porra.
+@login_required
+def crear_grupo(request):
+    if request.method == "POST":
+        form = GrupoPorraForm(request.POST)
+        if form.is_valid():
+            #Crea el objeto del grupo sin guardarlo en la base de datos aún (commit=False)
+            grupo = form.save(commit=False)
+            grupo.creador = request.user
+            #Guardamos el grupo en la base de datos
+            grupo.save()
+            grupo.miembros.add(request.user)  # Agregar al creador como miembro del grupo
+            return redirect("inicio")
+    else:
+        form = GrupoPorraForm()
+    
+    return render(request, "core/crear_grupo.html", {"form": form})
