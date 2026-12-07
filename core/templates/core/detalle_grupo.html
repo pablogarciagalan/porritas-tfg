@@ -22,11 +22,31 @@
     {% endfor %}
   </ul>
 
-  <h2>Partidos</h2>
+<h2>Partidos</h2>
   {% if partidos %}
     <ul>
       {% for partido in partidos %}
-        <li>{{ partido }}</li>
+        <li>
+          <strong>{{ partido }}</strong>
+          {% if partido.fecha_hora %}
+            — {{ partido.fecha_hora|date:"d/m/Y H:i" }}
+          {% endif %}
+          <br>
+
+          {% for p_id, pronostico in pronosticos_usuario.items %}
+            {% if p_id == partido.id %}
+              Tu pronóstico actual: <strong>{{ pronostico.goles_local }} - {{ pronostico.goles_visitante }}</strong><br>
+            {% endif %}
+          {% endfor %}
+
+          <!-- Formulario para registrar pronóstico -->
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="partido_id" value="{{ partido.id }}">
+            {{ form.as_p }}
+            <button type="submit">Guardar pronóstico</button>
+          </form>
+        </li>
       {% endfor %}
     </ul>
   {% else %}

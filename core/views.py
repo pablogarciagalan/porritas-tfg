@@ -4,7 +4,8 @@ from django.contrib.auth.forms import UserCreationForm
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import HttpResponseForbidden
 
-from .forms import GrupoPorraForm
+
+from .forms import GrupoPorraForm, PronosticoForm
 from .models import GrupoPorra, Partido, Pronostico
 
 
@@ -70,11 +71,37 @@ def detalle_grupo(request, pk):
     if request.user not in grupo.miembros.all() and grupo.creador != request.user:
         return HttpResponseForbidden("No tienes permiso para ver este grupo.")
 
+    #Identificamos el partido y el pronóstico del usuario actual para ese partido.
+    if request.method == "POST":
+        partido = get_object_or_404(Partido, pk=request.POST.get("partido_id"))
+        form = PronosticoForm(request.POST)
+
+        if form.is_valid():
+            Pronostico.objects.update_or_create(
+                usuario=request.user,
+                grupo=grupo,
+                partido=partido,
+                defaults={
+                    "goles_local": form.cleaned_data["goles_local"],
+                    "goles_visitante": form.cleaned_data["goles_visitante"],
+                },
+            )
+            return redirect("detalle_grupo", pk=grupo.pk)
+    else:
+        form = PronosticoForm()
+
+
     miembros = grupo.miembros.all()
     partidos = Partido.objects.all()
+
+    #Diccionario que mapea el ID del partido a su pronóstico correspondiente para el usuario actual.
+    pronosticos_usuario = {
+        p.partido_id: p
+        for p in Pronostico.objects.filter(grupo=grupo, usuario=request.user)
+    }
 
     return render(
         request,
         "core/detalle_grupo.html",
-        {"grupo": grupo, "miembros": miembros, "partidos": partidos},
+        {"grupo": grupo, "miembros": miembros, "partidos": partidos, "pronosticos_usuario": pronosticos_usuario, "form": form},
     )
