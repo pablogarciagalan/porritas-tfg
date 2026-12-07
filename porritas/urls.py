@@ -34,4 +34,5 @@ urlpatterns = [
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("registro/", core_views.registro, name="registro"),
+    path("grupos/<int:pk>/", core_views.detalle_grupo, name="detalle_grupo"),
 ]

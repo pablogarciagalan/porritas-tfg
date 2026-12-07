@@ -18,12 +18,14 @@
   <!-- ENlace dinámico para crear un nuevo grupo -->
   <p><a href="{% url 'crear_grupo' %}">+ Crear nuevo grupo</a></p>
 
-  <!-- Lista de grupos -->
+<!-- Lista de grupos -->
   {% if grupos %}
     <ul>
       {% for grupo in grupos %}
         <li>
-          <strong>{{ grupo.nombre }}</strong>
+          <a href="{% url 'detalle_grupo' grupo.pk %}">
+            <strong>{{ grupo.nombre }}</strong>
+          </a>
           {% if grupo.descripcion %} — {{ grupo.descripcion }}{% endif %}
         </li>
       {% endfor %}

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ grupo.nombre }} - Porritas</title>
+</head>
+<body>
+  <p><a href="{% url 'inicio' %}">← Volver al inicio</a></p>
+
+  <h1>{{ grupo.nombre }}</h1>
+  {% if grupo.descripcion %}
+    <p>{{ grupo.descripcion }}</p>
+  {% endif %}
+  <p><strong>Creador:</strong> {{ grupo.creador.username }}</p>
+
+  <h2>Miembros ({{ miembros.count }})</h2>
+  <ul>
+    {% for miembro in miembros %}
+      <li>{{ miembro.username }}</li>
+    {% empty %}
+      <li>Sin miembros registrados todavía.</li>
+    {% endfor %}
+  </ul>
+
+  <h2>Partidos</h2>
+  {% if partidos %}
+    <ul>
+      {% for partido in partidos %}
+        <li>{{ partido }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Todavía no hay partidos cargados.</p>
+  {% endif %}
+</body>
+</html>

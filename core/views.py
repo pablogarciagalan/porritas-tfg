@@ -1,10 +1,12 @@
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.http import HttpResponseForbidden
 
 from .forms import GrupoPorraForm
-from .models import GrupoPorra
+from .models import GrupoPorra, Partido, Pronostico
+
 
 
 
@@ -57,3 +59,22 @@ def crear_grupo(request):
         form = GrupoPorraForm()
     
     return render(request, "core/crear_grupo.html", {"form": form})
+
+#Vista para mostrar los detalles de un grupo específico.
+@login_required
+def detalle_grupo(request, pk):
+    #Busamos el grupo por su ID (404 si no se encuentra)
+    grupo = get_object_or_404(GrupoPorra, pk=pk)
+
+    #Control de acceso para que sólo miembros o creador puedan ver el grupo
+    if request.user not in grupo.miembros.all() and grupo.creador != request.user:
+        return HttpResponseForbidden("No tienes permiso para ver este grupo.")
+
+    miembros = grupo.miembros.all()
+    partidos = Partido.objects.all()
+
+    return render(
+        request,
+        "core/detalle_grupo.html",
+        {"grupo": grupo, "miembros": miembros, "partidos": partidos},
+    )
