@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}Porritas{% endblock %}</title>
+  <style>
+    /* Paleta de modo oscuro sobria y legible */
+    :root {
+      --bg-app: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #162032;
+      --border-subtle: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --accent-text: #082f49;
+      --danger-bg: rgba(239, 68, 68, 0.15);
+      --danger-border: rgba(239, 68, 68, 0.45);
+      --success-bg: rgba(34, 197, 94, 0.15);
+      --success-border: rgba(34, 197, 94, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      line-height: 1.55;
+    }
+
+    /* Portada / cabecera superior común en todas las vistas */
+    .site-hero {
+      background: linear-gradient(135deg, #1e293b 0%, #0b1324 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 1.5rem 1rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .site-hero-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .site-title {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: 0.02em;
+      color: var(--text-main);
+    }
+
+    .site-subtitle {
+      margin: 0.2rem 0 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      font-size: 0.92rem;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto 3rem;
+      padding: 0 1rem;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.15rem;
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+      color: var(--text-main);
+    }
+
+    p {
+      color: var(--text-main);
+    }
+
+    small, em, .muted {
+      color: var(--text-muted);
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    ul {
+      padding-left: 1.25rem;
+    }
+
+    li {
+      margin-bottom: 0.65rem;
+    }
+
+    /* Formularios y botones */
+    form {
+      margin-top: 0.5rem;
+    }
+
+    label {
+      display: inline-block;
+      margin-right: 0.35rem;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    textarea,
+    select {
+      background-color: var(--bg-surface-alt);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 0.4rem 0.6rem;
+      margin-bottom: 0.5rem;
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    button,
+    input[type="submit"] {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      padding: 0.45rem 0.9rem;
+      cursor: pointer;
+    }
+
+    button:hover,
+    input[type="submit"]:hover {
+      background-color: var(--accent-hover);
+      color: #ffffff;
+    }
+
+    /* Tablas en modo oscuro */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    th {
+      background-color: var(--bg-surface-alt);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Mensajes de Django */
+    .messages {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 1.2rem;
+    }
+
+    .messages li {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-hero">
+    <div class="site-hero-inner">
+      <div>
+        <h1 class="site-title">Porritas</h1>
+        <p class="site-subtitle">Plataforma de porras deportivas — Incremento 1 (MVP)</p>
+      </div>
+      <nav class="site-nav">
+        {% if user.is_authenticated %}
+          <span>Usuario: <strong>{{ user.username }}</strong></span>
+          <a href="{% url 'inicio' %}">Inicio</a>
+          <a href="{% url 'crear_grupo' %}">Crear grupo</a>
+        {% else %}
+          <a href="{% url 'login' %}">Iniciar sesión</a>
+          <a href="{% url 'registro' %}">Registrarse</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li><strong>{{ message }}</strong></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

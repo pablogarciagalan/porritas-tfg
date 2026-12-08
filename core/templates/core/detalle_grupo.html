@@ -1,120 +1,101 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <title>{{ grupo.nombre }} - Porritas</title>
-</head>
-<body>
-  <!-- Enlace de vuelta a la portada del usuario -->
+{% extends "core/base.html" %}
+
+{% block title %}{{ grupo.nombre }} - Porritas{% endblock %}
+
+{% block content %}
   <p><a href="{% url 'inicio' %}">← Volver al inicio</a></p>
 
-  <!-- Cabecera con los datos principales del grupo -->
-  <h1>{{ grupo.nombre }}</h1>
-  {% if grupo.descripcion %}
-    <p>{{ grupo.descripcion }}</p>
-  {% endif %}
-  <p><strong>Creador:</strong> {{ grupo.creador.username }}</p>
+  <div class="card">
+    <h1>{{ grupo.nombre }}</h1>
+    {% if grupo.descripcion %}
+      <p>{{ grupo.descripcion }}</p>
+    {% endif %}
+    <p><strong>Creador:</strong> {{ grupo.creador.username }}</p>
+  </div>
 
-  <!-- Muestra los avisos enviados desde la vista (ej. usuario añadido, error al buscar usuario o partido cerrado) -->
-  {% if messages %}
+  <div class="card">
+    <h2>Miembros ({{ miembros.count }})</h2>
     <ul>
-      {% for message in messages %}
-        <li><strong>{{ message }}</strong></li>
+      {% for miembro in miembros %}
+        <li>{{ miembro.username }}</li>
+      {% empty %}
+        <li>Sin miembros registrados todavía.</li>
       {% endfor %}
     </ul>
-  {% endif %}
 
-  <!-- Listado de miembros que forman parte del grupo -->
-  <h2>Miembros ({{ miembros.count }})</h2>
-  <ul>
-    {% for miembro in miembros %}
-      <li>{{ miembro.username }}</li>
-    {% empty %}
-      <li>Sin miembros registrados todavía.</li>
-    {% endfor %}
-  </ul>
+    {% if request.user == grupo.creador %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="invitar_miembro">
+        <label for="id_username">Añadir participante (usuario):</label>
+        <input type="text" id="id_username" name="username" placeholder="Ej: prueba2" required>
+        <button type="submit">Añadir al grupo</button>
+      </form>
+    {% endif %}
+  </div>
 
-  <!-- Formulario visible solo para el creador del grupo para añadir nuevos participantes por su username -->
-  {% if request.user == grupo.creador %}
-    <form method="post">
-      {% csrf_token %}
-      <!-- Campo oculto para que detalle_grupo distinga esta acción de la de guardar pronóstico -->
-      <input type="hidden" name="accion" value="invitar_miembro">
-      <label for="id_username">Añadir participante (usuario):</label>
-      <input type="text" id="id_username" name="username" placeholder="Ej: prueba2" required>
-      <button type="submit">Añadir al grupo</button>
-    </form>
-  {% endif %}
-
-  <!-- Listado de partidos disponibles para pronosticar en este grupo -->
-  <h2>Partidos</h2>
-  {% if partidos %}
-    <ul>
-      {% for partido in partidos %}
-        <li>
-          <strong>{{ partido }}</strong>
-          {% if partido.fecha_hora %}
-            — {{ partido.fecha_hora|date:"d/m/Y H:i" }}
-          {% endif %}
-          <br>
-
-          <!-- Busca en el diccionario pronosticos_usuario si el usuario actual ya tiene un pronóstico para este partido -->
-          {% for p_id, pronostico in pronosticos_usuario.items %}
-            {% if p_id == partido.id %}
-              Tu pronóstico actual: <strong>{{ pronostico.goles_local }} - {{ pronostico.goles_visitante }}</strong><br>
+  <div class="card">
+    <h2>Partidos</h2>
+    {% if partidos %}
+      <ul>
+        {% for partido in partidos %}
+          <li>
+            <strong>{{ partido }}</strong>
+            {% if partido.fecha_hora %}
+              — {{ partido.fecha_hora|date:"d/m/Y H:i" }}
             {% endif %}
-          {% endfor %}
+            <br>
 
-          <!-- Muestra el resultado final si ya está cargado (independientemente de si el plazo cerró) -->
-          {% if partido.goles_local is not None and partido.goles_visitante is not None %}
-            Resultado final: <strong>{{ partido.goles_local }} - {{ partido.goles_visitante }}</strong><br>
-          {% endif %}
+            {% for p_id, pronostico in pronosticos_usuario.items %}
+              {% if p_id == partido.id %}
+                Tu pronóstico actual: <strong>{{ pronostico.goles_local }} - {{ pronostico.goles_visitante }}</strong><br>
+              {% endif %}
+            {% endfor %}
 
-          <!-- Si el ID del partido está en partidos_cerrados_ids (queda 1h o menos para el inicio), ocultamos el formulario -->
-          {% if partido.id in partidos_cerrados_ids %}
-            <em>(Pronósticos cerrados)</em>
-          {% else %}
-            <!-- Mientras falte más de 1 hora para el inicio, se permite enviar o actualizar el pronóstico -->
-            <form method="post">
-              {% csrf_token %}
-              <!-- Identifica qué acción POST se ejecuta y sobre qué partido concreto -->
-              <input type="hidden" name="accion" value="guardar_pronostico">
-              <input type="hidden" name="partido_id" value="{{ partido.id }}">
-              {{ form.as_p }}
-              <button type="submit">Guardar pronóstico</button>
-            </form>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p>Todavía no hay partidos cargados.</p>
-  {% endif %}
-
-  <!-- Tabla de clasificación ordenada de mayor a menor puntuación -->
-  <h2>Clasificación</h2>
-  {% if clasificacion %}
-    <table border="1" cellpadding="6" cellspacing="0">
-      <thead>
-        <tr>
-          <th>Pos.</th>
-          <th>Miembro</th>
-          <th>Puntos</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- forloop.counter numera automáticamente cada fila empezando en 1 -->
-        {% for fila in clasificacion %}
-          <tr>
-            <td>{{ forloop.counter }}</td>
-            <td>{{ fila.usuario.username }}</td>
-            <td><strong>{{ fila.puntos }}</strong></td>
-          </tr>
+            {% if partido.goles_local is not None and partido.goles_visitante is not None %}
+              Resultado final: <strong>{{ partido.goles_local }} - {{ partido.goles_visitante }}</strong>
+              <em>(Pronósticos cerrados)</em>
+            {% else %}
+              <!-- Formulario para registrar pronóstico -->
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="guardar_pronostico">
+                <input type="hidden" name="partido_id" value="{{ partido.id }}">
+                {{ form.as_p }}
+                <button type="submit">Guardar pronóstico</button>
+              </form>
+            {% endif %}
+          </li>
         {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    <p>Todavía no hay miembros en el grupo.</p>
-  {% endif %}
-</body>
-</html>
+      </ul>
+    {% else %}
+      <p>Todavía no hay partidos cargados.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Clasificación</h2>
+    {% if clasificacion %}
+      <table>
+        <thead>
+          <tr>
+            <th>Pos.</th>
+            <th>Miembro</th>
+            <th>Puntos</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in clasificacion %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td>{{ fila.usuario.username }}</td>
+              <td><strong>{{ fila.puntos }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>Todavía no hay miembros en el grupo.</p>
+    {% endif %}
+  </div>
+{% endblock %}

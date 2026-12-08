@@ -1,19 +1,19 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <title>Crear grupo - Porritas</title>
-</head>
-<body>
-  <h1>Crear nuevo grupo de porra</h1>
+{% extends "core/base.html" %}
 
-<!-- Formulario para crear un nuevo grupo con csrf_token-->
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Guardar grupo</button>
-  </form>
+{% block title %}Crear grupo - Porritas{% endblock %}
 
-  <p><a href="{% url 'inicio' %}">Volver al inicio</a></p>
-</body>
-</html>
+{% block content %}
+  <!-- Enlace de vuelta a la portada -->
+  <p><a href="{% url 'inicio' %}">← Volver al inicio</a></p>
+
+  <!-- Formulario para crear un nuevo grupo de porra -->
+  <div class="card">
+    <h1>Crear nuevo grupo de porra</h1>
+
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Guardar grupo</button>
+    </form>
+  </div>
+{% endblock %}

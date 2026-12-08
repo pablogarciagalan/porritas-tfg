@@ -1,37 +1,36 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <title>Inicio - Porritas</title>
-</head>
-<body>
-  <h1>Hola, {{ request.user.username }}</h1>
+{% extends "core/base.html" %}
 
-  <!-- Formulario para cerrar sesión con csrf_token,
-   que genera un token de seguridad para evitar ataques CSRF -->
-  <form method="post" action="{% url 'logout' %}">
-    {% csrf_token %}
-    <button type="submit">Cerrar sesión</button>
-  </form>
+{% block title %}Inicio - Porritas{% endblock %}
 
-  <h2>Tus grupos de porra</h2>
-  <!-- ENlace dinámico para crear un nuevo grupo -->
-  <p><a href="{% url 'crear_grupo' %}">+ Crear nuevo grupo</a></p>
+{% block content %}
+  <!-- Cabecera de bienvenida y botón de cierre de sesión vía POST -->
+  <div class="card">
+    <h1>Hola, {{ request.user.username }}</h1>
 
-<!-- Lista de grupos -->
-  {% if grupos %}
-    <ul>
-      {% for grupo in grupos %}
-        <li>
-          <a href="{% url 'detalle_grupo' grupo.pk %}">
-            <strong>{{ grupo.nombre }}</strong>
-          </a>
-          {% if grupo.descripcion %} — {{ grupo.descripcion }}{% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p>Todavía no estás en ningún grupo. ¡Crea el primero!</p>
-  {% endif %}
-</body>
-</html>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit">Cerrar sesión</button>
+    </form>
+  </div>
+
+  <!-- Listado de grupos en los que participa el usuario y acceso a crear uno nuevo -->
+  <div class="card">
+    <h2>Tus grupos de porra</h2>
+    <p><a href="{% url 'crear_grupo' %}">+ Crear nuevo grupo</a></p>
+
+    {% if grupos %}
+      <ul>
+        {% for grupo in grupos %}
+          <li>
+            <a href="{% url 'detalle_grupo' grupo.pk %}">
+              <strong>{{ grupo.nombre }}</strong>
+            </a>
+            {% if grupo.descripcion %} — {{ grupo.descripcion }}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Todavía no estás en ningún grupo. ¡Crea el primero!</p>
+    {% endif %}
+  </div>
+{% endblock %}
