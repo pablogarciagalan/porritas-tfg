@@ -52,5 +52,31 @@
   {% else %}
     <p>Todavía no hay partidos cargados.</p>
   {% endif %}
+
+<h2>Clasificación</h2>
+  {% if clasificacion %}
+    <table border="1" cellpadding="6" cellspacing="0">
+      <thead>
+        <tr>
+          <th>Pos.</th>
+          <th>Miembro</th>
+          <th>Puntos</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in clasificacion %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ fila.usuario.username }}</td>
+            <td><strong>{{ fila.puntos }}</strong></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Todavía no hay miembros en el grupo.</p>
+  {% endif %}
+
+
 </body>
 </html>

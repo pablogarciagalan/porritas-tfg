@@ -61,6 +61,36 @@ def crear_grupo(request):
     
     return render(request, "core/crear_grupo.html", {"form": form})
 
+#Para puntuar, creamos un sistema que asigne L si gana el local, y V si gana el visitante (else E)
+def _signo_resultado(goles_local, goles_visitante):
+    if goles_local > goles_visitante:
+        return "L"
+    elif goles_local < goles_visitante:
+        return "V"
+    else:
+        return "E"
+
+def calcular_puntos_pronostico(pronostico, partido):
+
+    if partido.goles_local is None or partido.goles_visitante is None:
+        return 0  # No se puede calcular puntos si el partido no tiene resultado
+
+    if (
+        pronostico.goles_local == partido.goles_local
+        and pronostico.goles_visitante == partido.goles_visitante
+    ):
+        return 3  # Acierto exacto
+
+    signo_real = _signo_resultado(partido.goles_local, partido.goles_visitante)
+    signo_pronostico = _signo_resultado(
+        pronostico.goles_local, pronostico.goles_visitante
+    )
+
+    if signo_real == signo_pronostico:
+        return 1  # Acierto de signo
+
+    return 0  # Pronóstico incorrecto
+
 #Vista para mostrar los detalles de un grupo específico.
 @login_required
 def detalle_grupo(request, pk):
@@ -100,8 +130,43 @@ def detalle_grupo(request, pk):
         for p in Pronostico.objects.filter(grupo=grupo, usuario=request.user)
     }
 
+    # Cálculo de puntuación acumulada para cada miembro del grupo
+    participantes_dict = {m.pk: m for m in miembros} # Creamos un diccionario para almacenar los miembros del grupo por su ID
+    participantes_dict[grupo.creador.pk] = grupo.creador  # Aseguramos que el creador esté incluido
+
+    #diccionario para almacenar los puntos de cada usuario
+    puntos_por_usuario = {user_id: 0 for user_id in participantes_dict}
+    #Iteramos sobre todos los pronósticos del grupo para calcular los puntos de cada usuario
+    pronosticos_grupo = Pronostico.objects.filter(grupo=grupo).select_related("usuario", "partido")
+
+    #bucle para calcular los puntos de cada pronóstico y sumarlos al total del usuario correspondiente
+    for pronostico in pronosticos_grupo:
+        if pronostico.usuario_id in puntos_por_usuario:
+            puntos_por_usuario[pronostico.usuario_id] += calcular_puntos_pronostico(
+                pronostico, pronostico.partido
+                )
+    
+    # en clasificacion = sorted(...) se crea una lista de diccionarios, donde cada diccionario representa a un usuario y sus puntos acumulados.
+    clasificacion = sorted(
+        [
+            {"usuario": participantes_dict[user_id], 
+            "puntos": puntos,
+            }
+            for user_id, puntos in puntos_por_usuario.items()
+        ],
+
+        #Ordenamos la lista de diccionarios por puntos (de mayor a menor) y, en caso de empate, por nombre de usuario en minúsculas.
+        key=lambda fila: (-fila["puntos"], fila["usuario"].username.lower()),
+    )
+
     return render(
         request,
         "core/detalle_grupo.html",
-        {"grupo": grupo, "miembros": miembros, "partidos": partidos, "pronosticos_usuario": pronosticos_usuario, "form": form},
+        {"grupo": grupo, 
+        "miembros": miembros, 
+        "partidos": partidos, 
+        "pronosticos_usuario": pronosticos_usuario, 
+        "form": form,
+        "clasificacion": clasificacion,
+        },
     )
