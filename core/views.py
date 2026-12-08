@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import HttpResponseForbidden
+from datetime import timedelta
+from django.utils import timezone
 
 
 from .forms import GrupoPorraForm, PronosticoForm
@@ -93,24 +95,31 @@ def calcular_puntos_pronostico(pronostico, partido):
 
     return 0  # Pronóstico incorrecto
 
-#Vista para mostrar los detalles de un grupo específico.
+#Sistema para cerrar los pronósticos 1 hora antes del inicio del partido.
+def pronosticos_cerrados(partido):
+    if not partido.fecha_hora:
+        return False
+    hora_cierre = partido.fecha_hora - timedelta(hours=1)
+    return timezone.now() >= hora_cierre
+
+# Vista para mostrar los detalles de un grupo específico.
 @login_required
 def detalle_grupo(request, pk):
-    #Busamos el grupo por su ID (404 si no se encuentra)
+    # Buscamos el grupo por su ID (404 si no se encuentra)
     grupo = get_object_or_404(GrupoPorra, pk=pk)
 
-    #Control de acceso para que sólo miembros o creador puedan ver el grupo
+    # Control de acceso para que sólo miembros o creador puedan ver el grupo
     if request.user not in grupo.miembros.all() and grupo.creador != request.user:
         return HttpResponseForbidden("No tienes permiso para ver este grupo.")
 
-    #Inicializamos el formulario vacío por defecto (se usará en GET o si no aplica POST)
+    # Inicializamos el formulario vacío por defecto (se usará en GET o si no aplica POST)
     form = PronosticoForm()
 
-    #Identificamos qué acción se envió en la petición POST (invitar miembro o guardar pronóstico).
+    # Identificamos qué acción se envió en la petición POST (invitar miembro o guardar pronóstico).
     if request.method == "POST":
         accion = request.POST.get("accion")
 
-        #Añade un usuario existente al grupo por su nombre de usuario
+        # Añade un usuario existente al grupo por su nombre de usuario
         if accion == "invitar_miembro":
             username = request.POST.get("username", "").strip()
             usuario_invitado = User.objects.filter(username__iexact=username).first()
@@ -125,13 +134,16 @@ def detalle_grupo(request, pk):
 
             return redirect("detalle_grupo", pk=grupo.pk)
 
-        #Identificamos el partido y guardamos/actualizamos el pronóstico si aún no hay resultado final.
+        # Identificamos el partido y guardamos/actualizamos el pronóstico si aún no cerró el plazo (1h antes).
         if accion == "guardar_pronostico":
             partido = get_object_or_404(Partido, pk=request.POST.get("partido_id"))
 
-            #Si el partido ya tiene resultado cargado, bloqueamos cambios en el pronóstico
-            if partido.goles_local is not None and partido.goles_visitante is not None:
-                messages.error(request, "Este partido ya tiene resultado; no se pueden modificar pronósticos.")
+            # Si falta 1 hora o menos para el inicio del partido, bloqueamos cambios en el pronóstico
+            if pronosticos_cerrados(partido):
+                messages.warning(
+                    request,
+                    "El plazo para guardar pronósticos para este partido ha finalizado. No se pueden realizar cambios.",
+                )
                 return redirect("detalle_grupo", pk=grupo.pk)
 
             form = PronosticoForm(request.POST)
@@ -151,49 +163,56 @@ def detalle_grupo(request, pk):
     miembros = grupo.miembros.all()
     partidos = Partido.objects.all()
 
-    #Diccionario que mapea el ID del partido a su pronóstico correspondiente para el usuario actual.
+    # Lista con los IDs de partidos cuyo plazo ya cerró (1 hora antes de su inicio)
+    partidos_cerrados_ids = [
+        partido.id for partido in partidos if pronosticos_cerrados(partido)
+    ]
+
+    # Diccionario que mapea el ID del partido a su pronóstico correspondiente para el usuario actual.
     pronosticos_usuario = {
         p.partido_id: p
         for p in Pronostico.objects.filter(grupo=grupo, usuario=request.user)
     }
 
     # Cálculo de puntuación acumulada para cada miembro del grupo
-    participantes_dict = {m.pk: m for m in miembros} # Creamos un diccionario para almacenar los miembros del grupo por su ID
+    participantes_dict = {m.pk: m for m in miembros}  # Creamos un diccionario para almacenar los miembros del grupo por su ID
     participantes_dict[grupo.creador.pk] = grupo.creador  # Aseguramos que el creador esté incluido
 
-    #diccionario para almacenar los puntos de cada usuario
+    # Diccionario para almacenar los puntos de cada usuario
     puntos_por_usuario = {user_id: 0 for user_id in participantes_dict}
-    #Iteramos sobre todos los pronósticos del grupo para calcular los puntos de cada usuario
+    # Iteramos sobre todos los pronósticos del grupo para calcular los puntos de cada usuario
     pronosticos_grupo = Pronostico.objects.filter(grupo=grupo).select_related("usuario", "partido")
 
-    #bucle para calcular los puntos de cada pronóstico y sumarlos al total del usuario correspondiente
+    # Bucle para calcular los puntos de cada pronóstico y sumarlos al total del usuario correspondiente
     for pronostico in pronosticos_grupo:
         if pronostico.usuario_id in puntos_por_usuario:
             puntos_por_usuario[pronostico.usuario_id] += calcular_puntos_pronostico(
                 pronostico, pronostico.partido
-                )
+            )
 
-    # en clasificacion = sorted(...) se crea una lista de diccionarios, donde cada diccionario representa a un usuario y sus puntos acumulados.
+    # En clasificacion = sorted(...) se crea una lista de diccionarios, donde cada diccionario representa a un usuario y sus puntos acumulados.
     clasificacion = sorted(
         [
-            {"usuario": participantes_dict[user_id],
-            "puntos": puntos,
+            {
+                "usuario": participantes_dict[user_id],
+                "puntos": puntos,
             }
             for user_id, puntos in puntos_por_usuario.items()
         ],
-
-        #Ordenamos la lista de diccionarios por puntos (de mayor a menor) y, en caso de empate, por nombre de usuario en minúsculas.
+        # Ordenamos la lista de diccionarios por puntos (de mayor a menor) y, en caso de empate, por nombre de usuario en minúsculas.
         key=lambda fila: (-fila["puntos"], fila["usuario"].username.lower()),
     )
 
     return render(
         request,
         "core/detalle_grupo.html",
-        {"grupo": grupo,
-        "miembros": miembros,
-        "partidos": partidos,
-        "pronosticos_usuario": pronosticos_usuario,
-        "form": form,
-        "clasificacion": clasificacion,
+        {
+            "grupo": grupo,
+            "miembros": miembros,
+            "partidos": partidos,
+            "partidos_cerrados_ids": partidos_cerrados_ids,
+            "pronosticos_usuario": pronosticos_usuario,
+            "form": form,
+            "clasificacion": clasificacion,
         },
     )

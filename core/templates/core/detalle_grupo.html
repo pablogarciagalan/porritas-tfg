@@ -5,14 +5,17 @@
   <title>{{ grupo.nombre }} - Porritas</title>
 </head>
 <body>
+  <!-- Enlace de vuelta a la portada del usuario -->
   <p><a href="{% url 'inicio' %}">← Volver al inicio</a></p>
 
+  <!-- Cabecera con los datos principales del grupo -->
   <h1>{{ grupo.nombre }}</h1>
   {% if grupo.descripcion %}
     <p>{{ grupo.descripcion }}</p>
   {% endif %}
   <p><strong>Creador:</strong> {{ grupo.creador.username }}</p>
 
+  <!-- Muestra los avisos enviados desde la vista (ej. usuario añadido, error al buscar usuario o partido cerrado) -->
   {% if messages %}
     <ul>
       {% for message in messages %}
@@ -21,6 +24,7 @@
     </ul>
   {% endif %}
 
+  <!-- Listado de miembros que forman parte del grupo -->
   <h2>Miembros ({{ miembros.count }})</h2>
   <ul>
     {% for miembro in miembros %}
@@ -30,9 +34,11 @@
     {% endfor %}
   </ul>
 
+  <!-- Formulario visible solo para el creador del grupo para añadir nuevos participantes por su username -->
   {% if request.user == grupo.creador %}
     <form method="post">
       {% csrf_token %}
+      <!-- Campo oculto para que detalle_grupo distinga esta acción de la de guardar pronóstico -->
       <input type="hidden" name="accion" value="invitar_miembro">
       <label for="id_username">Añadir participante (usuario):</label>
       <input type="text" id="id_username" name="username" placeholder="Ej: prueba2" required>
@@ -40,6 +46,7 @@
     </form>
   {% endif %}
 
+  <!-- Listado de partidos disponibles para pronosticar en este grupo -->
   <h2>Partidos</h2>
   {% if partidos %}
     <ul>
@@ -51,19 +58,26 @@
           {% endif %}
           <br>
 
+          <!-- Busca en el diccionario pronosticos_usuario si el usuario actual ya tiene un pronóstico para este partido -->
           {% for p_id, pronostico in pronosticos_usuario.items %}
             {% if p_id == partido.id %}
               Tu pronóstico actual: <strong>{{ pronostico.goles_local }} - {{ pronostico.goles_visitante }}</strong><br>
             {% endif %}
           {% endfor %}
 
+          <!-- Muestra el resultado final si ya está cargado (independientemente de si el plazo cerró) -->
           {% if partido.goles_local is not None and partido.goles_visitante is not None %}
-            Resultado final: <strong>{{ partido.goles_local }} - {{ partido.goles_visitante }}</strong>
+            Resultado final: <strong>{{ partido.goles_local }} - {{ partido.goles_visitante }}</strong><br>
+          {% endif %}
+
+          <!-- Si el ID del partido está en partidos_cerrados_ids (queda 1h o menos para el inicio), ocultamos el formulario -->
+          {% if partido.id in partidos_cerrados_ids %}
             <em>(Pronósticos cerrados)</em>
           {% else %}
-            <!-- Formulario para registrar pronóstico -->
+            <!-- Mientras falte más de 1 hora para el inicio, se permite enviar o actualizar el pronóstico -->
             <form method="post">
               {% csrf_token %}
+              <!-- Identifica qué acción POST se ejecuta y sobre qué partido concreto -->
               <input type="hidden" name="accion" value="guardar_pronostico">
               <input type="hidden" name="partido_id" value="{{ partido.id }}">
               {{ form.as_p }}
@@ -77,6 +91,7 @@
     <p>Todavía no hay partidos cargados.</p>
   {% endif %}
 
+  <!-- Tabla de clasificación ordenada de mayor a menor puntuación -->
   <h2>Clasificación</h2>
   {% if clasificacion %}
     <table border="1" cellpadding="6" cellspacing="0">
@@ -88,6 +103,7 @@
         </tr>
       </thead>
       <tbody>
+        <!-- forloop.counter numera automáticamente cada fila empezando en 1 -->
         {% for fila in clasificacion %}
           <tr>
             <td>{{ forloop.counter }}</td>
@@ -100,6 +116,5 @@
   {% else %}
     <p>Todavía no hay miembros en el grupo.</p>
   {% endif %}
-
 </body>
 </html>
