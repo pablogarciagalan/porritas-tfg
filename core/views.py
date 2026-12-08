@@ -1,4 +1,5 @@
-from django.contrib.auth import login
+from django.contrib import messages
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.shortcuts import get_object_or_404, redirect, render
@@ -8,7 +9,8 @@ from django.http import HttpResponseForbidden
 from .forms import GrupoPorraForm, PronosticoForm
 from .models import GrupoPorra, Partido, Pronostico
 
-
+#Importamos el modelo de usuario para poder trabajar con él en nuestras vistas.
+User = get_user_model()
 
 
 """
@@ -101,25 +103,50 @@ def detalle_grupo(request, pk):
     if request.user not in grupo.miembros.all() and grupo.creador != request.user:
         return HttpResponseForbidden("No tienes permiso para ver este grupo.")
 
-    #Identificamos el partido y el pronóstico del usuario actual para ese partido.
+    #Inicializamos el formulario vacío por defecto (se usará en GET o si no aplica POST)
+    form = PronosticoForm()
+
+    #Identificamos qué acción se envió en la petición POST (invitar miembro o guardar pronóstico).
     if request.method == "POST":
-        partido = get_object_or_404(Partido, pk=request.POST.get("partido_id"))
-        form = PronosticoForm(request.POST)
+        accion = request.POST.get("accion")
 
-        if form.is_valid():
-            Pronostico.objects.update_or_create(
-                usuario=request.user,
-                grupo=grupo,
-                partido=partido,
-                defaults={
-                    "goles_local": form.cleaned_data["goles_local"],
-                    "goles_visitante": form.cleaned_data["goles_visitante"],
-                },
-            )
+        #Añade un usuario existente al grupo por su nombre de usuario
+        if accion == "invitar_miembro":
+            username = request.POST.get("username", "").strip()
+            usuario_invitado = User.objects.filter(username__iexact=username).first()
+
+            if not usuario_invitado:
+                messages.error(request, f"No existe ningún usuario llamado '{username}'.")
+            elif usuario_invitado in grupo.miembros.all() or grupo.creador == usuario_invitado:
+                messages.info(request, f"'{usuario_invitado.username}' ya forma parte del grupo.")
+            else:
+                grupo.miembros.add(usuario_invitado)
+                messages.success(request, f"Se ha añadido a '{usuario_invitado.username}' al grupo.")
+
             return redirect("detalle_grupo", pk=grupo.pk)
-    else:
-        form = PronosticoForm()
 
+        #Identificamos el partido y guardamos/actualizamos el pronóstico si aún no hay resultado final.
+        if accion == "guardar_pronostico":
+            partido = get_object_or_404(Partido, pk=request.POST.get("partido_id"))
+
+            #Si el partido ya tiene resultado cargado, bloqueamos cambios en el pronóstico
+            if partido.goles_local is not None and partido.goles_visitante is not None:
+                messages.error(request, "Este partido ya tiene resultado; no se pueden modificar pronósticos.")
+                return redirect("detalle_grupo", pk=grupo.pk)
+
+            form = PronosticoForm(request.POST)
+
+            if form.is_valid():
+                Pronostico.objects.update_or_create(
+                    usuario=request.user,
+                    grupo=grupo,
+                    partido=partido,
+                    defaults={
+                        "goles_local": form.cleaned_data["goles_local"],
+                        "goles_visitante": form.cleaned_data["goles_visitante"],
+                    },
+                )
+                return redirect("detalle_grupo", pk=grupo.pk)
 
     miembros = grupo.miembros.all()
     partidos = Partido.objects.all()
@@ -145,11 +172,11 @@ def detalle_grupo(request, pk):
             puntos_por_usuario[pronostico.usuario_id] += calcular_puntos_pronostico(
                 pronostico, pronostico.partido
                 )
-    
+
     # en clasificacion = sorted(...) se crea una lista de diccionarios, donde cada diccionario representa a un usuario y sus puntos acumulados.
     clasificacion = sorted(
         [
-            {"usuario": participantes_dict[user_id], 
+            {"usuario": participantes_dict[user_id],
             "puntos": puntos,
             }
             for user_id, puntos in puntos_por_usuario.items()
@@ -162,10 +189,10 @@ def detalle_grupo(request, pk):
     return render(
         request,
         "core/detalle_grupo.html",
-        {"grupo": grupo, 
-        "miembros": miembros, 
-        "partidos": partidos, 
-        "pronosticos_usuario": pronosticos_usuario, 
+        {"grupo": grupo,
+        "miembros": miembros,
+        "partidos": partidos,
+        "pronosticos_usuario": pronosticos_usuario,
         "form": form,
         "clasificacion": clasificacion,
         },

@@ -13,6 +13,14 @@
   {% endif %}
   <p><strong>Creador:</strong> {{ grupo.creador.username }}</p>
 
+  {% if messages %}
+    <ul>
+      {% for message in messages %}
+        <li><strong>{{ message }}</strong></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
   <h2>Miembros ({{ miembros.count }})</h2>
   <ul>
     {% for miembro in miembros %}
@@ -22,7 +30,17 @@
     {% endfor %}
   </ul>
 
-<h2>Partidos</h2>
+  {% if request.user == grupo.creador %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="invitar_miembro">
+      <label for="id_username">Añadir participante (usuario):</label>
+      <input type="text" id="id_username" name="username" placeholder="Ej: prueba2" required>
+      <button type="submit">Añadir al grupo</button>
+    </form>
+  {% endif %}
+
+  <h2>Partidos</h2>
   {% if partidos %}
     <ul>
       {% for partido in partidos %}
@@ -39,13 +57,19 @@
             {% endif %}
           {% endfor %}
 
-          <!-- Formulario para registrar pronóstico -->
-          <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="partido_id" value="{{ partido.id }}">
-            {{ form.as_p }}
-            <button type="submit">Guardar pronóstico</button>
-          </form>
+          {% if partido.goles_local is not None and partido.goles_visitante is not None %}
+            Resultado final: <strong>{{ partido.goles_local }} - {{ partido.goles_visitante }}</strong>
+            <em>(Pronósticos cerrados)</em>
+          {% else %}
+            <!-- Formulario para registrar pronóstico -->
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="accion" value="guardar_pronostico">
+              <input type="hidden" name="partido_id" value="{{ partido.id }}">
+              {{ form.as_p }}
+              <button type="submit">Guardar pronóstico</button>
+            </form>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>
@@ -53,7 +77,7 @@
     <p>Todavía no hay partidos cargados.</p>
   {% endif %}
 
-<h2>Clasificación</h2>
+  <h2>Clasificación</h2>
   {% if clasificacion %}
     <table border="1" cellpadding="6" cellspacing="0">
       <thead>
@@ -76,7 +100,6 @@
   {% else %}
     <p>Todavía no hay miembros en el grupo.</p>
   {% endif %}
-
 
 </body>
 </html>
